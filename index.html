@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Material Tracker</title>
+<!-- Core XLSX library for perfect reading of all formats including .xlsb -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<!-- Styling library for the export -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<style>
+  :root {
+    /* LIGHT MODE */
+    --bg-body: #f8fafc;
+    --bg-panel: #ffffff;
+    --bg-hover: #f1f5f9;
+    --bg-header: #ffffff;
+    
+    --text-main: #1e293b;
+    --text-muted: #64748b;
+    
+    --accent: #0ea5e9;
+    --accent-hover: #0284c7;
+    --accent-glow: rgba(14, 165, 233, 0.2);
+    
+    --border: #e2e8f0;
+    --border-light: #cbd5e1;
+    
+    --ok: #10b981;
+    --ok-bg: rgba(16, 185, 129, 0.1);
+    --partial: #d97706;
+    --partial-bg: rgba(217, 119, 6, 0.1);
+    --notinallpo: #ef4444;
+    --notinallpo-bg: rgba(239, 68, 68, 0.1);
+    --pending: #f97316;
+    --pending-bg: rgba(249, 115, 22, 0.1);
+    --orphan: #8b5cf6;
+    --orphan-bg: rgba(139, 92, 246, 0.1);
+    --noporaised: #64748b;
+    --noporaised-bg: rgba(100, 116, 139, 0.1);
+    --arrived: #059669;
+    --arrived-bg: rgba(5, 150, 105, 0.1);
+
+    --grid-color: rgba(0, 0, 0, 0.04);
+  }
+  
+  [data-theme="dark"] {
+    /* DARK MODE */
+    --bg-body: #0a0f16;
+    --bg-panel: #111822;
+    --bg-hover: #1a2332;
+    --bg-header: #0a0f16;
+    
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    
+    --accent: #06b6d4;
+    --accent-hover: #0891b2;
+    --accent-glow: rgba(6, 182, 212, 0.2);
+    
+    --border: #1e293b;
+    --border-light: #334155;
+    
+    --ok: #34d399;
+    --ok-bg: rgba(52, 211, 153, 0.15);
+    --partial: #fbbf24;
+    --partial-bg: rgba(251, 191, 36, 0.15);
+    --notinallpo: #f87171;
+    --notinallpo-bg: rgba(248, 113, 113, 0.15);
+    --pending: #fb923c;
+    --pending-bg: rgba(251, 146, 60, 0.15);
+    --orphan: #a78bfa;
+    --orphan-bg: rgba(167, 139, 250, 0.15);
+    --noporaised: #94a3b8;
+    --noporaised-bg: rgba(148, 163, 184, 0.15);
+    --arrived: #10b981;
+    --arrived-bg: rgba(16, 185, 129, 0.15);
+
+    --grid-color: rgba(255, 255, 255, 0.03);
+  }
+  
+  * { box-sizing: border-box; }
+  
+  body { 
+    margin: 0; 
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+    background-color: var(--bg-body); 
+    background-image: 
+      linear-gradient(var(--grid-color) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+    background-size: 40px 40px;
+    color: var(--text-main); 
+    padding: 0; 
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    transition: background-color 0.3s, color 0.3s;
+  }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 4px; }
+
+  .top-nav {
+    background: var(--bg-header);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    color: var(--text-main);
+    transition: background-color 0.3s, border-color 0.3s;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: var(--text-main);
+  }
+
+  .nav-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .btn-nav {
+    background: transparent;
+    color: var(--text-main);
+    border: 1px solid var(--border);
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-nav:hover { background: var(--bg-hover); border-color: var(--border-light); }
+
+  .btn-primary-nav {
+    background: var(--accent);
+    color: white;
+    border: none;
+  }
+  .btn-primary-nav:hover { background: var(--accent-hover); border-color: transparent; }
+
+  .theme-switch-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .theme-switch {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 22px;
+  }
+  .theme-switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: var(--border-light);
+    transition: .4s;
+    border-radius: 34px;
+  }
+  .slider:before {
+    position: absolute;
+    content: "";
+    height: 16px; width: 16px;
+    left: 3px; bottom: 3px;
+    background-color: white;
+    transition: .4s;
+    border-radius: 50%;
+  }
+  input:checked + .slider { background-color: var(--accent); }
+  input:checked + .slider:before { transform: translateX(18px); }
+
+  .view-container { display: none; }
+  .view-container.active { display: block; }
+
+  .tool-wrapper {
+    max-width: 1400px;
+    margin: 32px auto;
+    padding: 0 24px;
+  }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  
+  .card { 
+    background: var(--bg-panel); border-radius: 12px; padding: 24px; 
+    border: 1px solid var(--border); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+  }
+  .card h2 { margin: 0 0 16px; font-size: 16px; font-weight: 600; color: var(--text-main); }
+  
+  .dropzone { 
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg-hover); border: 2px dashed var(--border-light);
+    border-radius: 8px; padding: 32px 20px; cursor: pointer; 
+    transition: all .2s; color: var(--text-muted); font-size: 14px; font-weight: 500;
+  }
+  .dropzone:hover, .dropzone.dragover { 
+    background: var(--bg-panel); border-color: var(--accent); color: var(--accent);
+  }
+  .dropzone input { display: none; }
+  
+  .file-list { margin-top: 16px; max-height: 180px; overflow-y: auto; font-size: 13px; padding-right: 4px; }
+  .file-item { 
+    display: flex; justify-content: space-between; padding: 12px 16px; 
+    background: var(--bg-hover); border-radius: 6px; margin-bottom: 8px; border: 1px solid var(--border);
+    color: var(--text-main);
+  }
+  .file-item .ok { color: var(--ok); margin-right: 8px; font-weight: bold; }
+  
+  button.run { 
+    width: 100%; padding: 16px; font-size: 15px; font-weight: 700; 
+    background: var(--accent); color: #fff; border: none; border-radius: 8px; 
+    cursor: pointer; transition: all .2s; box-shadow: 0 4px 12px var(--accent-glow);
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  button.run:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
+  button.run:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+  
+  /* Grouped Stats Layout */
+  .stats-container { display: flex; gap: 20px; margin: 32px 0; flex-wrap: wrap; }
+  .stats-group { 
+    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; 
+    padding: 16px; display: flex; gap: 12px; flex: 1; min-width: max-content;
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+  }
+  .stat { 
+    flex: 1; background: var(--bg-hover); border-radius: 8px; padding: 16px 12px; border: 1px solid var(--border); 
+    text-align: center; cursor: pointer; transition: all 0.2s; user-select: none; min-width: 130px;
+  }
+  .stat:hover { border-color: var(--border-light); }
+  .stat.active { 
+    border-color: var(--accent); background: var(--bg-panel); 
+    box-shadow: 0 0 0 1px var(--accent); 
+  }
+  .stat .num { font-size: 24px; font-weight: 700; margin-bottom: 4px; pointer-events: none; color: var(--text-main); }
+  .stat .lbl { font-size: 11px; color: var(--text-muted); pointer-events: none; font-weight: 600; text-transform: uppercase; }
+
+  .toolbar { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+  .toolbar input, .toolbar select { 
+    background: var(--bg-panel); border: 1px solid var(--border); color: var(--text-main); 
+    padding: 10px 14px; border-radius: 6px; font-size: 14px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .toolbar input:focus, .toolbar select:focus { border-color: var(--accent); }
+  
+  .search-bar { width: 320px; flex-shrink: 0; }
+  .filter-select { flex: 1; min-width: 140px; max-width: 200px; }
+  
+  .table-wrap { 
+    background: var(--bg-panel); border-radius: 8px; overflow: auto; 
+    border: 1px solid var(--border); max-height: 650px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+  thead th { 
+    position: sticky; top: 0; background: var(--bg-hover); padding: 14px; 
+    font-weight: 600; border-bottom: 1px solid var(--border); white-space: nowrap;
+    color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; font-size: 11px;
+  }
+  tbody td { padding: 12px 14px; border-bottom: 1px solid var(--border); color: var(--text-main); }
+  tbody tr { transition: background 0.15s; }
+  tbody tr:hover { background: var(--bg-hover); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+  
+  .badge { 
+    display: inline-block; padding: 4px 10px; border-radius: 4px; 
+    font-size: 11px; font-weight: 700; white-space: nowrap;
+  }
+  .badge-OK { background: var(--ok-bg); color: var(--ok); }
+  .badge-PARTIAL { background: var(--partial-bg); color: var(--partial); }
+  .badge-NOTINALLPO { background: var(--notinallpo-bg); color: var(--notinallpo); }
+  .badge-PENDING { background: var(--pending-bg); color: var(--pending); }
+  .badge-ORPHAN { background: var(--orphan-bg); color: var(--orphan); }
+  .badge-ARRIVED { background: var(--arrived-bg); color: var(--arrived); }
+  .badge-CANCELLED { background: var(--notinallpo-bg); color: var(--notinallpo); }
+  
+  .badge-RAISED { background: var(--ok-bg); color: var(--ok); }
+  .badge-NOTRAISED { background: var(--noporaised-bg); color: var(--noporaised); }
+  
+  .hidden { display: none !important; }
+  .alert { padding: 16px; border-radius: 8px; margin-bottom: 24px; font-size: 14px; border: 1px solid transparent; font-weight: 500; }
+  .alert-err  { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
+  
+  .downloads { display: flex; gap: 16px; margin-top: 24px; }
+  button.export { 
+    padding: 12px 24px; background: var(--ok); color: white; border: none; 
+    border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 14px; 
+    transition: all 0.2s;
+  }
+  button.export:hover { background: #059669; }
+
+  .footer-credit {
+    text-align: right;
+    padding: 24px;
+    font-size: 12px;
+    color: var(--text-muted);
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  /* --- DOCUMENTATION PAGE STYLING --- */
+  .doc-bg {
+    min-height: calc(100vh - 64px);
+    padding: 60px 20px 100px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .doc-hero { text-align: center; margin-bottom: 48px; }
+  .doc-hero .tagline {
+    color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: 2px;
+    text-transform: uppercase; margin-bottom: 12px; display: block;
+  }
+  .doc-hero h1 {
+    font-size: 42px; font-weight: 800; margin: 0 0 16px 0; letter-spacing: -1px;
+    text-shadow: 0 0 20px var(--accent-glow);
+  }
+  .doc-hero p { color: var(--text-muted); font-size: 16px; margin: 0; }
+
+  .doc-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: 100%;
+    max-width: 900px;
+    overflow: hidden;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  }
+
+  .doc-card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-hover);
+  }
+  .doc-card-header h2 {
+    margin: 0; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 12px;
+  }
+  .doc-card-header .new-badge {
+    background: rgba(16, 185, 129, 0.1); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.2);
+    padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase;
+  }
+
+  .doc-content { padding: 40px; }
+  
+  .doc-section { margin-bottom: 48px; }
+  .doc-section:last-child { margin-bottom: 0; }
+  
+  .doc-section h3 {
+    display: inline-block; font-size: 12px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 1px; margin: 0 0 20px 0; padding: 6px 12px; border-radius: 6px;
+  }
+  .doc-section.guide h3 { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
+  .doc-section.filters h3 { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
+  
+  .doc-section p {
+    color: var(--text-muted); font-size: 15px; line-height: 1.7; margin: 0 0 16px 0;
+  }
+  .doc-section ol, .doc-section ul {
+    color: var(--text-muted); font-size: 15px; line-height: 1.7; padding-left: 24px; margin: 0;
+  }
+  .doc-section li { margin-bottom: 12px; }
+  .doc-section li strong { color: var(--text-main); }
+  
+  /* Filter Explanation Grid */
+  .filter-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .filter-item {
+    background: var(--bg-hover);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  .filter-badge-col {
+    min-width: 160px;
+  }
+  .filter-desc-col {
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .filter-desc-col strong { color: var(--text-main); }
+</style>
+</head>
+<body>
+
+<!-- Top Navigation Bar -->
+<div class="top-nav">
+  <div class="brand">
+    Material Tracker
+  </div>
+
+  <div class="nav-right">
+    <button class="btn-nav" id="navLinkTool">Go to Tool</button>
+    <button class="btn-nav btn-primary-nav" id="navLinkDoc">How to Use</button>
+    
+    <div class="theme-switch-wrapper">
+      <span id="themeLabel">Dark Mode</span>
+      <label class="theme-switch">
+        <input type="checkbox" id="themeCheckbox">
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+</div>
+
+<!-- TOOL VIEW -->
+<div id="viewTool" class="view-container active">
+  <div class="tool-wrapper">
+    <div class="grid">
+      <div class="card">
+        <h2>1. MRS Files</h2>
+        <label class="dropzone" id="mrsDrop">
+          <input type="file" id="mrsInput" multiple accept=".xlsx,.xls,.xlsm,.xlsb" />
+          <div>Click to select or drag &amp; drop MRS files (max 100)</div>
+        </label>
+        <div class="file-list" id="mrsList"></div>
+      </div>
+
+      <div class="card">
+        <h2>2. AllPO File</h2>
+        <label class="dropzone" id="poDrop">
+          <input type="file" id="poInput" accept=".xlsx,.xls,.xlsm,.xlsb" />
+          <div>Click to select or drag &amp; drop the AllPO file</div>
+        </label>
+        <div class="file-list" id="poList"></div>
+      </div>
+    </div>
+
+    <button class="run" id="runBtn" disabled>Compile</button>
+
+    <div id="messages"></div>
+    
+    <div id="results" class="hidden">
+      
+      <!-- Grouped Stats -->
+      <div class="stats-container">
+        <!-- Box 1: Totals and cancellations -->
+        <div class="stats-group">
+          <div class="stat active" data-filter="">
+            <div class="num" id="stat-total">0</div><div class="lbl">Total Items</div>
+          </div>
+          <div class="stat" data-filter="CANCELLED_BOTH">
+            <div class="num" id="stat-cancelled-both">0</div><div class="lbl">Cancelled in MRS &amp; AllPO</div>
+          </div>
+          <div class="stat" data-filter="CANCELLED_MRS">
+            <div class="num" id="stat-cancelled-mrs">0</div><div class="lbl">Cancelled in MRS, not in AllPO</div>
+          </div>
+        </div>
+
+        <!-- Box 2: Reconciliation Metrics -->
+        <div class="stats-group">
+          <div class="stat" data-filter="OK">
+            <div class="num" id="stat-ok">0</div><div class="lbl">No Discrepancies Found</div>
+          </div>
+          <div class="stat" data-filter="NOT IN ALLPO">
+            <div class="num" id="stat-notinallpo">0</div><div class="lbl">Not in AllPO</div>
+          </div>
+          <div class="stat" data-filter="PO NOT IN MRS">
+            <div class="num" id="stat-orphan">0</div><div class="lbl">Not in MRS</div>
+          </div>
+        </div>
+
+        <!-- Box 3: Logistics Metrics -->
+        <div class="stats-group">
+          <div class="stat" data-filter="PO NOT RAISED">
+            <div class="num" id="stat-notraised">0</div><div class="lbl">PO Not Raised</div>
+          </div>
+          <div class="stat" data-filter="PENDING ARRIVAL">
+            <div class="num" id="stat-pending">0</div><div class="lbl">Arrival Pending</div>
+          </div>
+          <div class="stat" data-filter="ARRIVED">
+            <div class="num" id="stat-arrived">0</div><div class="lbl">Arrived</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <input type="text" id="searchBox" class="search-bar" placeholder="Search Make, Part No, Description…" />
+        
+        <select id="filterField" class="filter-select">
+          <option value="">Filter by...</option>
+          <option value="fileList">MRS File</option>
+          <option value="reqIdList">Item Req ID</option>
+          <option value="section">Section</option>
+          <option value="displayKey">Type / Order No.</option>
+        </select>
+
+        <select id="filterValue" class="filter-select hidden">
+          <option value="">Select value...</option>
+        </select>
+
+        <span id="shownCount" style="color:var(--text-muted);font-size:13px;margin-left:auto;"></span>
+      </div>
+
+      <div class="table-wrap">
+        <table id="reportTable">
+          <thead>
+            <tr>
+              <th>MRS File</th>
+              <th>Item Req ID</th>
+              <th>Section</th>
+              <th>Make</th>
+              <th>Type / Order No.</th>
+              <th>Description</th>
+              <th class="num">MRS Qty</th>
+              <th class="num">Ordered Qty</th>
+              <th class="num">Pending Qty</th>
+              <th class="num">Difference</th>
+              <th>UOM</th>
+              <th>Status</th>
+              <th>PO Status</th>
+              <th>PO No.</th>
+            </tr>
+          </thead>
+          <tbody id="reportBody"></tbody>
+        </table>
+      </div>
+
+      <div class="downloads">
+        <button class="export" id="exportBtn">Download Excel Report</button>
+      </div>
+    </div>
+  </div>
+  
+  <div class="footer-credit">
+    Ideated by Pravin Shewale, created by Nupur Patil
+  </div>
+</div>
+
+<!-- DOCUMENTATION VIEW -->
+<div id="viewDoc" class="view-container">
+  <div class="doc-bg">
+    <div class="doc-hero">
+      <span class="tagline">Documentation</span>
+      <h1>How to Use the Material Tracker</h1>
+      <p>A complete guide to inputs, logic, and dashboard filters.</p>
+    </div>
+
+    <div class="doc-card">
+      <div class="doc-card-header">
+        <h2>Material Tracker</h2>
+        <span class="new-badge">V1.3</span>
+      </div>
+      
+      <div class="doc-content">
+        <!-- HOW TO USE -->
+        <div class="doc-section guide">
+          <h3>How to Use</h3>
+          <ol>
+            <li><strong>Upload MRS Files:</strong> Select or drag your MRS files into the left box (up to 100 files).</li>
+            <li><strong>Upload AllPO File:</strong> Select or drag the AllPO file into the right box.</li>
+            <li><strong>Compile:</strong> Click the "Compile" button to run the reconciliation.</li>
+            <li><strong>Analyze:</strong> Use the status cards to filter the results or use the search bar to find specific items.</li>
+            <li><strong>Export:</strong> Click "Download Excel Report" to export the data.</li>
+          </ol>
+        </div>
+
+        <!-- FILTER LOGIC -->
+        <div class="doc-section filters">
+          <h3>What Every Filter Stands For</h3>
+          <p>Click any of the cards at the top of the dashboard to filter the table.</p>
+          
+          <div class="filter-grid">
+            <div class="filter-item">
+              <div class="filter-badge-col"><span class="badge badge-OK">No Discrepancies</span></div>
+              <div class="filter-desc-col">The <strong>MRS quantity exactly matches the Ordered quantity</strong> in the AllPO.</div>
+            </div>
+
+            <div class="filter-item">
+              <div class="filter-badge-col"><span class="badge badge-NOTINALLPO">Not in AllPO</span></div>
+              <div class="filter-desc-col">The item is required in the MRS, but is <strong>completely missing</strong> from the AllPO file.</div>
+            </div>
+
+            <div class="filter-item">
+              <div class="filter-badge-col"><span class="badge badge-ORPHAN">Not in MRS</span></div>
+              <div class="filter-desc-col">The item was ordered in the AllPO, but <strong>does not exist in the MRS</strong>.</div>
+            </div>
+
+            <div class="filter-item">
+              <div class="filter-badge-col"><span class="badge badge-NOTRAISED">PO Not Raised</span></div>
+              <div class="filter-desc-col">The item exists in the AllPO, but <strong>Column P is blank</strong>. No official PO number has been generated. <em>Items in this state are not processed further.</em></div>
+            </div>
+
+            <div class="filter-item">
+              <div class="filter-badge-col"><span class="badge badge-PENDING">Pending Arrival</span></div>
+              <div class="filter-desc-col">The PO has been raised (Column P has a value), but the <strong>Pending quantity is greater than 0</strong>. The material hasn't fully arrived yet.</div>
+            </div>
+
+            <div class="filter-item">
+              <div class="filter-badge-col"><span class="badge badge-ARRIVED">Arrived</span></div>
+              <div class="filter-desc-col">The PO has been raised (Column P has a value), and the <strong>Pending quantity is 0</strong>. The material has fully arrived on the shopfloor.</div>
+            </div>
+
+            <div class="filter-item">
+              <div class="filter-badge-col"><span class="badge badge-CANCELLED">Cancelled in MRS &amp; AllPO</span></div>
+              <div class="filter-desc-col">The MRS has a <strong>* in the Project Qty (Column P)</strong> and the item is <strong>also present in the AllPO</strong>. These are <strong>not counted in Total Items</strong>.</div>
+            </div>
+
+            <div class="filter-item">
+              <div class="filter-badge-col"><span class="badge badge-CANCELLED">Cancelled in MRS, not in AllPO</span></div>
+              <div class="filter-desc-col">The MRS has a <strong>* in the Project Qty (Column P)</strong> and the item is <strong>not in the AllPO</strong>. These are <strong>not counted in Total Items</strong>.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // -------- View Toggling --------
+  const viewTool = document.getElementById('viewTool');
+  const viewDoc = document.getElementById('viewDoc');
+  const navLinkTool = document.getElementById('navLinkTool');
+  const navLinkDoc = document.getElementById('navLinkDoc');
+
+  navLinkTool.addEventListener('click', () => {
+    viewTool.classList.add('active');
+    viewDoc.classList.remove('active');
+    navLinkTool.classList.add('btn-primary-nav');
+    navLinkDoc.classList.remove('btn-primary-nav');
+  });
+
+  navLinkDoc.addEventListener('click', () => {
+    viewDoc.classList.add('active');
+    viewTool.classList.remove('active');
+    navLinkDoc.classList.add('btn-primary-nav');
+    navLinkTool.classList.remove('btn-primary-nav');
+  });
+  navLinkTool.classList.add('btn-primary-nav');
+
+  // -------- Theme Toggle --------
+  const themeCheckbox = document.getElementById('themeCheckbox');
+  const themeLabel = document.getElementById('themeLabel');
+  const root = document.documentElement;
+  
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme === 'dark') {
+    root.setAttribute('data-theme', 'dark');
+    themeCheckbox.checked = true;
+    themeLabel.textContent = 'Light Mode';
+  } else {
+    themeLabel.textContent = 'Dark Mode';
+  }
+
+  themeCheckbox.addEventListener('change', () => {
+    if (themeCheckbox.checked) {
+      root.setAttribute('data-theme', 'dark');
+      themeLabel.textContent = 'Light Mode';
+      localStorage.setItem('theme', 'dark');
+    } else {
+      root.removeAttribute('data-theme');
+      themeLabel.textContent = 'Dark Mode';
+      localStorage.setItem('theme', 'light');
+    }
+  });
+
+  // -------- State --------
+  let mrsFiles = [];
+  let poFile = null;
+  let report = [];
+  let filteredReport = [];
+  let activeStatusFilter = "";
+  let activeDropdownFilter = { field: "", value: "" };
+
+  // -------- DOM --------
+  const $ = (id) => document.getElementById(id);
+  const mrsInput = $("mrsInput");
+  const poInput = $("poInput");
+  const mrsDrop = $("mrsDrop");
+  const poDrop = $("poDrop");
+  const runBtn = $("runBtn");
+  const messages = $("messages");
+  const results = $("results");
+  const reportBody = $("reportBody");
+  const searchBox = $("searchBox");
+  const filterField = $("filterField");
+  const filterValue = $("filterValue");
+  const shownCount = $("shownCount");
+  const statCards = document.querySelectorAll('.stat');
+
+  // -------- Helpers --------
+  
+  const cleanMatchKey = (v) => {
+    if (v === null || v === undefined) return "";
+    return String(v).replace(/[^A-Z0-9]/gi, '').toUpperCase();
+  };
+
+  const formatDisplayString = (v) => {
+    if (v === null || v === undefined) return "";
+    return String(v).trim().replace(/\s+/g, ' ');
+  };
+
+  const toNum = (v) => {
+    if (v === null || v === undefined || v === "") return 0;
+    if (typeof v === "string") v = v.replace(/,/g, '').replace(/\s/g, '');
+    const n = Number(v);
+    return isNaN(n) ? 0 : n;
+  };
+
+  const fmtNum = (n) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+  const renderMessages = () => { messages.innerHTML = ""; };
+  const showError = (msg) => { const d = document.createElement("div"); d.className = "alert alert-err"; d.textContent = msg; messages.appendChild(d); };
+
+  // -------- File input wiring --------
+  const updateRunState = () => { runBtn.disabled = !(mrsFiles.length > 0 && poFile); };
+
+  const renderMRSList = () => {
+    const list = $("mrsList"); list.innerHTML = "";
+    mrsFiles.forEach((f) => {
+      const row = document.createElement("div"); row.className = "file-item";
+      row.innerHTML = `<span><span class="ok">+</span> ${f.name}</span><span>${(f.size/1024).toFixed(1)} KB</span>`;
+      list.appendChild(row);
+    });
+  };
+
+  const renderPOList = () => {
+    const list = $("poList"); list.innerHTML = "";
+    if (!poFile) return;
+    const row = document.createElement("div"); row.className = "file-item";
+    row.innerHTML = `<span><span class="ok">+</span> ${poFile.name}</span><span>${(poFile.size/1024).toFixed(1)} KB</span>`;
+    list.appendChild(row);
+  };
+
+  const handleMRSFiles = (files) => {
+    renderMessages();
+    const arr = Array.from(files);
+    if (arr.length > 100) { showError(`Max 100 files.`); mrsFiles = arr.slice(0, 100); }
+    else mrsFiles = arr;
+    renderMRSList(); updateRunState();
+  };
+
+  const handlePOFile = (files) => {
+    renderMessages(); poFile = Array.from(files)[0] || null;
+    renderPOList(); updateRunState();
+  };
+
+  mrsInput.addEventListener("change", (e) => handleMRSFiles(e.target.files));
+  poInput.addEventListener("change", (e) => handlePOFile(e.target.files));
+
+  const wireDrop = (dropEl, inputEl, handler) => {
+    ["dragenter", "dragover"].forEach(ev => dropEl.addEventListener(ev, (e) => { e.preventDefault(); dropEl.classList.add("dragover"); }));
+    ["dragleave", "drop"].forEach(ev => dropEl.addEventListener(ev, (e) => { e.preventDefault(); dropEl.classList.remove("dragover"); }));
+    dropEl.addEventListener("drop", (e) => {
+      e.preventDefault();
+      if (e.dataTransfer.files.length) { inputEl.files = e.dataTransfer.files; handler(e.dataTransfer.files); }
+    });
+  };
+  wireDrop(mrsDrop, mrsInput, handleMRSFiles);
+  wireDrop(poDrop, poInput, handlePOFile);
+
+  // -------- Excel Reading --------
+  const getCellValue = (sheet, colLetter, rowNum) => {
+    const cellAddress = colLetter + rowNum;
+    const cell = sheet[cellAddress];
+    return cell ? cell.v : null;
+  };
+
+  const readMRSFile = async (file) => {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: "array" });
+    const rows = [];
+    
+    wb.SheetNames.forEach((sheetName) => {
+      const lowerName = sheetName.toLowerCase();
+      if (lowerName.includes("guideline") || lowerName.includes("officematrix")) return;
+
+      const sheet = wb.Sheets[sheetName];
+      const range = XLSX.utils.decode_range(sheet['!ref'] || "A1:A1");
+      const maxRow = range.e.r + 1;
+
+      for (let r = 9; r <= maxRow; r++) {
+        const rawKey = getCellValue(sheet, "C", r);
+        if (!rawKey || String(rawKey).trim().toUpperCase() === "FL") continue;
+        
+        const matchKey = cleanMatchKey(rawKey);
+        const section = cleanMatchKey(getCellValue(sheet, "G", r));
+        
+        if (!matchKey) continue;
+        
+        const compositeKey = `${cleanMatchKey(getCellValue(sheet, "A", r))}||${section}||${matchKey}`;
+        rows.push({
+          compositeKey, 
+          section, 
+          displayKey: formatDisplayString(rawKey), 
+          reqId: formatDisplayString(getCellValue(sheet, "A", r)), 
+          make: formatDisplayString(getCellValue(sheet, "B", r)),
+          desc: formatDisplayString(getCellValue(sheet, "D", r)),
+          qty: toNum(getCellValue(sheet, "P", r)),
+          cancelled: String(getCellValue(sheet, "P", r) ?? "").includes("*"),
+          uom: formatDisplayString(getCellValue(sheet, "Q", r)),
+          mrsFile: file.name
+        });
+      }
+    });
+    return rows;
+  };
+
+  const readAllPOFile = async (file) => {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: "array" });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    const range = XLSX.utils.decode_range(sheet['!ref'] || "A1:A1");
+    const maxRow = range.e.r + 1;
+
+    let startRow = 5;
+    for (let r = 2; r <= 20; r++) {
+      const testD = getCellValue(sheet, "D", r);
+      const testG = getCellValue(sheet, "G", r);
+      if (testD || testG) {
+        const strD = String(testD || "").toUpperCase();
+        const strG = String(testG || "").toUpperCase();
+        if (!strD.includes("TYPE") && !strD.includes("ORDER") && !strG.includes("SECTION")) {
+          startRow = r;
+          break;
+        }
+      }
+    }
+
+    const rows = [];
+    for (let r = startRow; r <= maxRow; r++) {
+      const rawKey = getCellValue(sheet, "D", r);
+      if (!rawKey || String(rawKey).trim().toUpperCase() === "FL") continue;
+
+      // Flag rows marked with "*" under the PO Quantity column (O).
+      // They are not used for matching against the MRS, but if the item is not in the MRS it is shown as "Not in MRS".
+      const rawQty = getCellValue(sheet, "O", r);
+      const isStar = rawQty !== null && rawQty !== undefined && String(rawQty).includes("*");
+
+      const matchKey = cleanMatchKey(rawKey);
+      const section = cleanMatchKey(getCellValue(sheet, "G", r));
+
+      if (!matchKey) continue;
+
+      const rawPO = getCellValue(sheet, "P", r);
+      const isPORaised = rawPO !== null && rawPO !== undefined && String(rawPO).trim() !== "";
+      const poNumber = isPORaised ? formatDisplayString(rawPO) : "N/A";
+
+      const compositeKey = `${cleanMatchKey(getCellValue(sheet, "B", r))}||${section}||${matchKey}`;
+      rows.push({
+        compositeKey, 
+        section, 
+        displayKey: formatDisplayString(rawKey),
+        displaySection: formatDisplayString(getCellValue(sheet, "G", r)),
+        reqId: formatDisplayString(getCellValue(sheet, "B", r)),
+        ordered: toNum(getCellValue(sheet, "O", r)),
+        pending: toNum(getCellValue(sheet, "T", r)),
+        isPORaised: isPORaised,
+        poNumber: poNumber,
+        isStar: isStar
+      });
+    }
+    return rows;
+  };
+
+  // -------- Reconciliation --------
+  const classify = (ordered, mrsQty, inAllPO) => {
+    if (!inAllPO) return "NOT IN ALLPO";
+    if (ordered !== mrsQty) return "DISCREPANCIES"; 
+    return "OK"; 
+  };
+
+  const buildReport = (mrsRows, poRows) => {
+    // Every line is its own item. Lines are paired MRS <-> AllPO by Item Req ID + Section + Type/Order No.
+    // (a repeated pair is matched first-to-first, second-to-second, and so on), and nothing is merged.
+    const occ = new Map();
+    const lineKey = (tag, base) => {
+      const k = tag + "|" + base;
+      const n = (occ.get(k) || 0) + 1;
+      occ.set(k, n);
+      return base + "#" + n;
+    };
+    
+    const mrsMap = new Map();
+    for (const r of mrsRows) {
+      const lk = lineKey("M", r.compositeKey);
+      const cur = mrsMap.get(lk) || { 
+        section: r.section, displayKey: r.displayKey, reqId: r.reqId, make: r.make, desc: r.desc, 
+        mrsQty: 0, uoms: new Set(), files: new Set(), reqIds: new Set(), cancelled: false
+      };
+      cur.mrsQty += r.qty;
+      if (r.cancelled) cur.cancelled = true;
+      if (r.uom) cur.uoms.add(r.uom);
+      if (r.mrsFile) cur.files.add(r.mrsFile);
+      if (r.reqId) cur.reqIds.add(r.reqId);
+      mrsMap.set(lk, cur);
+    }
+    
+    // Normal AllPO rows (used for matching) and "*" rows (only shown if the item is not in the MRS)
+    const poMap = new Map();
+    const starMap = new Map();
+    for (const r of poRows) {
+      const target = r.isStar ? starMap : poMap;
+      const lk = lineKey("P", r.compositeKey);
+      const cur = target.get(lk) || { 
+        section: r.displaySection, displayKey: r.displayKey, reqId: r.reqId, ordered: 0, pending: 0, isPORaised: false, poNumbers: new Set()
+      };
+      cur.ordered += r.ordered;
+      cur.pending += r.pending;
+      if (r.isPORaised) cur.isPORaised = true;
+      if (r.poNumber && r.poNumber !== "N/A") cur.poNumbers.add(r.poNumber);
+      target.set(lk, cur);
+    }
+    
+    const allKeys = new Set([...mrsMap.keys(), ...poMap.keys(), ...starMap.keys()]);
+    const out = [];
+    
+    for (const cKey of allKeys) {
+      const m = mrsMap.get(cKey);
+      // Cancelled = "*" in the MRS Project Qty. AllPO "*" rows are ignored for matching.
+      const pNormal = poMap.get(cKey);
+      const pStar = starMap.get(cKey);
+      const isCancelled = !!(m && m.cancelled);
+      const p = pNormal || ((isCancelled || !m) ? pStar : undefined);
+      
+      const section = m ? m.section : p.section;
+      const displayKey = m ? m.displayKey : p.displayKey;
+      const make = m ? m.make : "";
+      const desc = m ? m.desc : "";
+      const mrsQty = m ? m.mrsQty : 0;
+      const orderedQty = p ? p.ordered : 0;
+      const pendingQty = p ? p.pending : 0;
+      const diff = mrsQty - orderedQty;
+      
+      const isPORaised = p ? p.isPORaised : false;
+      const poStatusText = isPORaised ? "Raised" : "Not Raised";
+      const poNumbersList = p && p.poNumbers.size > 0 ? Array.from(p.poNumbers).join(", ") : "N/A";
+      const inAllPO = !!p;
+      
+      let status;
+      if (isCancelled) {
+        status = (pNormal || pStar) ? "CANCELLED_BOTH" : "CANCELLED_MRS";
+      } else if (!m && p) {
+        status = "PO NOT IN MRS";
+      } else {
+        status = classify(orderedQty, mrsQty, inAllPO);
+      }
+      
+      const uom = m ? Array.from(m.uoms).join(" / ") : "";
+      const fileList = m ? Array.from(m.files).join(", ") : "N/A";
+      const reqIdList = m ? Array.from(m.reqIds).join(", ") : (p ? (p.reqId || "") : "");
+      
+      out.push({ section, make, displayKey, desc, reqIdList, mrsQty, orderedQty, pendingQty, diff, status, uom, fileList, poStatusText, poNumbersList, isPORaised, inAllPO, isCancelled });
+    }
+    
+    return out;
+  };
+
+  // -------- Rendering & Sorting --------
+  const statusClass = (status) => {
+    switch (status) {
+      case "OK": return "badge-OK"; case "DISCREPANCIES": return "badge-PARTIAL";
+      case "NOT IN ALLPO": return "badge-NOTINALLPO"; case "PENDING ARRIVAL": return "badge-PENDING"; 
+      case "PO NOT IN MRS": return "badge-ORPHAN";
+      case "CANCELLED_BOTH": case "CANCELLED_MRS": return "badge-CANCELLED";
+      default: return "";
+    }
+  };
+
+  const renderStats = (rows) => {
+    const counts = { total: 0, OK: 0, DISCREPANCIES: 0, "NOT IN ALLPO": 0, "PENDING ARRIVAL": 0, "PO NOT IN MRS": 0, "PO NOT RAISED": 0, "ARRIVED": 0, CANCELLED_BOTH: 0, CANCELLED_MRS: 0 };
+    
+    rows.forEach(r => { 
+      // Cancelled items are counted separately and subtracted from the total
+      if (r.isCancelled) { counts[r.status]++; return; }
+      counts.total++;
+      if (counts[r.status] !== undefined) counts[r.status]++; 
+      
+      // CASCADING LOGIC:
+      // 1. Check PO Not Raised first. If not raised, do not count towards arrived/pending.
+      if (!r.isPORaised) {
+        counts["PO NOT RAISED"]++;
+      } else {
+        // 2. Only if PO is raised, check Arrived / Pending
+        if (r.pendingQty === 0) {
+          counts["ARRIVED"]++;
+        } else {
+          counts["PENDING ARRIVAL"]++;
+        }
+      }
+    });
+    
+    $("stat-total").textContent = counts.total;
+    $("stat-ok").textContent = counts.OK;
+    $("stat-notinallpo").textContent = counts["NOT IN ALLPO"];
+    $("stat-orphan").textContent = counts["PO NOT IN MRS"];
+    $("stat-notraised").textContent = counts["PO NOT RAISED"];
+    $("stat-pending").textContent = counts["PENDING ARRIVAL"];
+    $("stat-arrived").textContent = counts["ARRIVED"];
+    $("stat-cancelled-both").textContent = counts.CANCELLED_BOTH;
+    $("stat-cancelled-mrs").textContent = counts.CANCELLED_MRS;
+  };
+
+  const renderTable = (rows) => {
+    reportBody.innerHTML = "";
+    for (const r of rows) {
+      const tr = document.createElement("tr");
+      
+      const poBadgeClass = r.isPORaised ? "badge-RAISED" : "badge-NOTRAISED";
+      
+      let displayStatus = r.status;
+      if (r.status === "OK") {
+        displayStatus = "No Discrepancies";
+      } else if (r.status === "DISCREPANCIES") {
+        displayStatus = "Discrepancies Found";
+      } else if (r.status === "CANCELLED_BOTH") {
+        displayStatus = "Cancelled in MRS & AllPO";
+      } else if (r.status === "CANCELLED_MRS") {
+        displayStatus = "Cancelled in MRS, not in AllPO";
+      }
+      
+      tr.innerHTML = `
+        <td>${escapeHtml(r.fileList)}</td>
+        <td>${escapeHtml(r.reqIdList)}</td>
+        <td>${escapeHtml(r.section)}</td>
+        <td>${escapeHtml(r.make)}</td>
+        <td>${escapeHtml(r.displayKey)}</td>
+        <td>${escapeHtml(r.desc)}</td>
+        <td class="num">${fmtNum(r.mrsQty)}</td>
+        <td class="num">${fmtNum(r.orderedQty)}</td>
+        <td class="num">${fmtNum(r.pendingQty)}</td>
+        <td class="num">${fmtNum(r.diff)}</td>
+        <td>${escapeHtml(r.uom)}</td>
+        <td><span class="badge ${statusClass(r.status)}">${displayStatus}</span></td>
+        <td><span class="badge ${poBadgeClass}">${r.poStatusText}</span></td>
+        <td>${escapeHtml(r.poNumbersList)}</td>
+      `;
+      reportBody.appendChild(tr);
+    }
+    shownCount.textContent = `${rows.length} row(s) shown`;
+  };
+
+  const escapeHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+  const sortData = (data) => {
+    const order = ["NOT IN ALLPO", "DISCREPANCIES", "PENDING ARRIVAL", "PO NOT IN MRS", "OK", "CANCELLED_BOTH", "CANCELLED_MRS"];
+    return [...data].sort((a, b) => {
+      const d = order.indexOf(a.status) - order.indexOf(b.status);
+      if (d !== 0) return d;
+      if (a.section !== b.section) return a.section.localeCompare(b.section);
+      return a.displayKey.localeCompare(b.displayKey);
+    });
+  };
+
+  // -------- Dynamic Filtering Logic --------
+  filterField.addEventListener('change', () => {
+    const field = filterField.value;
+    filterValue.innerHTML = '<option value="">Select value...</option>';
+    
+    if (!field) {
+      filterValue.classList.add('hidden');
+      activeDropdownFilter = { field: "", value: "" };
+      applyFilterAndSort();
+      return;
+    }
+
+    const uniqueVals = new Set();
+    report.forEach(r => {
+      if (r[field]) uniqueVals.add(r[field]);
+    });
+
+    const sortedVals = Array.from(uniqueVals).sort();
+    sortedVals.forEach(val => {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = val;
+      filterValue.appendChild(opt);
+    });
+
+    filterValue.classList.remove('hidden');
+    activeDropdownFilter = { field, value: "" };
+    applyFilterAndSort();
+  });
+
+  filterValue.addEventListener('change', () => {
+    activeDropdownFilter.value = filterValue.value;
+    applyFilterAndSort();
+  });
+
+  const applyFilterAndSort = () => {
+    const search = searchBox.value.trim().toUpperCase();
+    
+    filteredReport = report.filter(r => {
+      // Cancelled items only appear when the Cancelled card is selected
+      if (r.isCancelled && !activeStatusFilter.startsWith("CANCELLED")) return false;
+      if (activeStatusFilter === "PO NOT RAISED") {
+        if (r.isPORaised) return false;
+      } else if (activeStatusFilter === "ARRIVED") {
+        // Strict logic: Must be raised AND pending 0
+        if (!r.isPORaised || r.pendingQty !== 0) return false;
+      } else if (activeStatusFilter === "PENDING ARRIVAL") {
+        // Strict logic: Must be raised AND pending > 0
+        if (!r.isPORaised || r.pendingQty === 0) return false;
+      } else if (activeStatusFilter && r.status !== activeStatusFilter) {
+        return false;
+      }
+      
+      if (activeDropdownFilter.field && activeDropdownFilter.value) {
+        if (r[activeDropdownFilter.field] !== activeDropdownFilter.value) return false;
+      }
+
+      if (search && 
+          !r.displayKey.includes(search) && 
+          !r.section.includes(search) && 
+          !r.make.includes(search) && 
+          !r.desc.includes(search) &&
+          !r.reqIdList.includes(search) &&
+          !r.fileList.includes(search) &&
+          !r.poNumbersList.includes(search)) return false;
+      return true;
+    });
+    
+    filteredReport = sortData(filteredReport);
+    renderTable(filteredReport);
+  };
+
+  // -------- Event Listeners --------
+  statCards.forEach(card => {
+    card.addEventListener('click', () => {
+      const isAlreadyActive = card.classList.contains('active');
+      statCards.forEach(c => c.classList.remove('active'));
+      
+      if (isAlreadyActive && card.dataset.filter !== "") {
+        statCards[0].classList.add('active');
+        activeStatusFilter = "";
+      } else {
+        card.classList.add('active');
+        activeStatusFilter = card.dataset.filter;
+      }
+      applyFilterAndSort();
+    });
+  });
+
+  searchBox.addEventListener("input", applyFilterAndSort);
+
+  // -------- Run --------
+  runBtn.addEventListener("click", async () => {
+    if (!mrsFiles.length || !poFile) return;
+    renderMessages();
+    runBtn.disabled = true;
+    runBtn.textContent = "Compiling...";
+
+    try {
+      const mrsRows = [];
+      for (let i = 0; i < mrsFiles.length; i++) {
+        runBtn.textContent = `Compiling MRS ${i + 1}/${mrsFiles.length}...`;
+        try { mrsRows.push(...await readMRSFile(mrsFiles[i])); } catch (e) { showError(`Could not read ${mrsFiles[i].name}: ${e.message}`); }
+      }
+      
+      runBtn.textContent = "Compiling AllPO...";
+      let poRows = [];
+      try { poRows = await readAllPOFile(poFile); } catch (e) {
+        showError(`Could not read ${poFile.name}: ${e.message}`); runBtn.disabled = false; runBtn.textContent = "Compile"; return;
+      }
+
+      if (mrsRows.length === 0) showError("No valid MRS rows found. Check data.");
+      if (poRows.length === 0) showError("No valid AllPO rows found. Check data.");
+
+      report = buildReport(mrsRows, poRows);
+      
+      activeStatusFilter = "";
+      statCards.forEach(c => c.classList.remove('active'));
+      statCards[0].classList.add('active');
+      searchBox.value = "";
+      filterField.value = "";
+      filterValue.classList.add('hidden');
+      filterValue.innerHTML = '<option value="">Select value...</option>';
+      activeDropdownFilter = { field: "", value: "" };
+      
+      renderStats(report);
+      applyFilterAndSort();
+      
+      results.classList.remove("hidden");
+      results.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    } catch (e) {
+      showError("Unexpected error: " + e.message); console.error(e);
+    } finally {
+      runBtn.disabled = false; runBtn.textContent = "Compile";
+    }
+  });
+
+  // -------- Excel export with Styling --------
+  $("exportBtn").addEventListener("click", () => {
+    if (!report.length) return;
+    const wb = XLSX.utils.book_new();
+
+    const counts = { OK: 0, DISCREPANCIES: 0, "NOT IN ALLPO": 0, "PENDING ARRIVAL": 0, "PO NOT IN MRS": 0, "PO NOT RAISED": 0, "ARRIVED": 0, CANCELLED_BOTH: 0, CANCELLED_MRS: 0 };
+    report.forEach(r => { 
+      if (r.isCancelled) { counts[r.status]++; return; }
+      if (counts[r.status] !== undefined) counts[r.status]++; 
+      if (!r.isPORaised) counts["PO NOT RAISED"]++;
+      else if (r.pendingQty === 0) counts["ARRIVED"]++;
+      else counts["PENDING ARRIVAL"]++;
+    });
+    
+    // Styles
+    const headerStyle = {
+      font: { bold: true, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "1E293B" } },
+      alignment: { horizontal: "center", vertical: "center" },
+      border: {
+        top: { style: "thin", color: { rgb: "000000" } },
+        bottom: { style: "thin", color: { rgb: "000000" } },
+        left: { style: "thin", color: { rgb: "000000" } },
+        right: { style: "thin", color: { rgb: "000000" } }
+      }
+    };
+
+    const baseCellStyle = {
+      font: { color: { rgb: "1E293B" } },
+      alignment: { vertical: "center", wrapText: true },
+      border: {
+        top: { style: "thin", color: { rgb: "CBD5E1" } },
+        bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+        left: { style: "thin", color: { rgb: "CBD5E1" } },
+        right: { style: "thin", color: { rgb: "CBD5E1" } }
+      }
+    };
+
+    const statusStyles = {
+      "OK": { fill: { fgColor: { rgb: "DCFCE7" } }, font: { bold: true, color: { rgb: "166534" } } },
+      "No Discrepancies": { fill: { fgColor: { rgb: "DCFCE7" } }, font: { bold: true, color: { rgb: "166534" } } },
+      "Discrepancies Found": { fill: { fgColor: { rgb: "FEF9C3" } }, font: { bold: true, color: { rgb: "854D0E" } } },
+      "NOT IN ALLPO": { fill: { fgColor: { rgb: "FEE2E2" } }, font: { bold: true, color: { rgb: "991B1B" } } },
+      "PENDING ARRIVAL": { fill: { fgColor: { rgb: "FFEDD5" } }, font: { bold: true, color: { rgb: "9A3412" } } },
+      "PO NOT IN MRS": { fill: { fgColor: { rgb: "F3E8FF" } }, font: { bold: true, color: { rgb: "6B21A8" } } },
+      "Cancelled in MRS & AllPO": { fill: { fgColor: { rgb: "FEE2E2" } }, font: { bold: true, color: { rgb: "991B1B" } } },
+      "Cancelled in MRS, not in AllPO": { fill: { fgColor: { rgb: "FEE2E2" } }, font: { bold: true, color: { rgb: "991B1B" } } },
+      "Cancelled": { fill: { fgColor: { rgb: "FEE2E2" } }, font: { bold: true, color: { rgb: "991B1B" } } }
+    };
+
+    const poStatusStyles = {
+      "Raised": { fill: { fgColor: { rgb: "DCFCE7" } }, font: { bold: true, color: { rgb: "166534" } } },
+      "Not Raised": { fill: { fgColor: { rgb: "F1F5F9" } }, font: { bold: true, color: { rgb: "64748B" } } }
+    };
+
+    const makeSheet = (data, title) => {
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      
+      // Apply styles
+      for (let R = 0; R < data.length; ++R) {
+        for (let C = 0; C < data[R].length; ++C) {
+          const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
+          if (!ws[cellAddress]) continue;
+          
+          if (R === 0) {
+            ws[cellAddress].s = headerStyle;
+          } else {
+            ws[cellAddress].s = { ...baseCellStyle };
+            
+            // Zebra striping
+            if (R % 2 === 0) ws[cellAddress].s.fill = { fgColor: { rgb: "F8FAFC" } };
+            
+            // Status column (col index 11 for Full report, 1 for Summary)
+            const isStatusCol = (title === "Summary" && C === 0) || (title !== "Summary" && C === 11);
+            if (isStatusCol) {
+              const val = String(ws[cellAddress].v);
+              if (statusStyles[val]) {
+                ws[cellAddress].s.fill = statusStyles[val].fill;
+                ws[cellAddress].s.font = statusStyles[val].font;
+              }
+            }
+            
+            // PO Status column (col index 12)
+            if (title !== "Summary" && C === 12) {
+              const val = String(ws[cellAddress].v);
+              if (poStatusStyles[val]) {
+                ws[cellAddress].s.fill = poStatusStyles[val].fill;
+                ws[cellAddress].s.font = poStatusStyles[val].font;
+              }
+            }
+            
+            // Difference column coloring (col index 9)
+            if (title !== "Summary" && C === 9) {
+               const val = Number(ws[cellAddress].v);
+               if (val > 0) ws[cellAddress].s.font = { bold: true, color: { rgb: "DC2626" } }; // Red for shortage
+               else if (val < 0) ws[cellAddress].s.font = { bold: true, color: { rgb: "2563EB" } }; // Blue for over
+            }
+          }
+        }
+      }
+
+      if (title === "Summary") {
+        ws["!cols"] = [{ wch: 35 }, { wch: 15 }];
+      } else {
+        ws["!cols"] = [
+          { wch: 25 }, { wch: 15 }, { wch: 18 }, { wch: 12 }, { wch: 40 }, { wch: 50 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 25 }, { wch: 15 }, { wch: 20 }
+        ];
+      }
+      
+      XLSX.utils.book_append_sheet(wb, ws, title);
+    };
+
+    const summaryRows = [
+      ["MRS vs AllPO Reconciliation — Summary"],
+      ["Generated", new Date().toLocaleString()],
+      [],
+      ["Metric", "Count"],
+      ["Total items (lines, excl. cancelled)", report.length - counts.CANCELLED_BOTH - counts.CANCELLED_MRS],
+      ["No Discrepancies", counts.OK],
+      ["Discrepancies Found", counts.DISCREPANCIES],
+      ["Not in AllPO", counts["NOT IN ALLPO"]],
+      ["PO Not in MRS", counts["PO NOT IN MRS"]],
+      ["PO Not Raised", counts["PO NOT RAISED"]],
+      ["Pending Arrival", counts["PENDING ARRIVAL"]],
+      ["Arrived", counts["ARRIVED"]],
+      ["Cancelled in MRS & AllPO", counts.CANCELLED_BOTH],
+      ["Cancelled in MRS, not in AllPO", counts.CANCELLED_MRS]
+    ];
+    makeSheet(summaryRows, "Summary");
+
+    const sortedReport = sortData(report.filter(r => !r.isCancelled));
+    const cancelledBoth = sortData(report.filter(r => r.status === "CANCELLED_BOTH"));
+    const cancelledMrs = sortData(report.filter(r => r.status === "CANCELLED_MRS"));
+
+    const header = ["MRS File", "Item Req ID", "Section", "Make", "Type / Order No.", "Description", "MRS Qty", "Ordered Qty", "Pending Qty", "Difference", "UOM", "Status", "PO Status", "PO No."];
+    
+    // Map "OK" to "No Discrepancies" for the export
+    const exportData = sortedReport.map(r => {
+      let exportStatus = r.status;
+      if (r.status === "OK") exportStatus = "No Discrepancies";
+      if (r.status === "DISCREPANCIES") exportStatus = "Discrepancies Found";
+      
+      return [
+        r.fileList, r.reqIdList, r.section, r.make, r.displayKey, r.desc, r.mrsQty, r.orderedQty, r.pendingQty, r.diff, r.uom, exportStatus, r.poStatusText, r.poNumbersList
+      ];
+    });
+
+    const fullRows = [header, ...exportData];
+    makeSheet(fullRows, "Full Report");
+
+    const actionMap = [
+      ["NOT IN ALLPO", "Action - Not in AllPO"], ["DISCREPANCIES", "Action - Discrepancies"],
+      ["PO NOT IN MRS", "Action - PO Not in MRS"],
+    ];
+    
+    for (const [status, sheetName] of actionMap) {
+      const sub = sortedReport.filter(r => r.status === status);
+      if (!sub.length) continue;
+      const rows = [header, ...sub.map(r => {
+        let exportStatus = r.status;
+        if (r.status === "OK") exportStatus = "No Discrepancies";
+        if (r.status === "DISCREPANCIES") exportStatus = "Discrepancies Found";
+        
+        return [
+          r.fileList, r.reqIdList, r.section, r.make, r.displayKey, r.desc, r.mrsQty, r.orderedQty, r.pendingQty, r.diff, r.uom, exportStatus, r.poStatusText, r.poNumbersList
+        ];
+      })];
+      makeSheet(rows, sheetName);
+    }
+
+    // PO Not Raised Action Sheet
+    const subNotRaised = sortedReport.filter(r => !r.isPORaised);
+    if (subNotRaised.length) {
+      const rows = [header, ...subNotRaised.map(r => [
+        r.fileList, r.reqIdList, r.section, r.make, r.displayKey, r.desc, r.mrsQty, r.orderedQty, r.pendingQty, r.diff, r.uom, r.status, r.poStatusText, r.poNumbersList
+      ])];
+      makeSheet(rows, "Action - PO Not Raised");
+    }
+
+    // Pending Arrival Action Sheet (Only where PO is Raised)
+    const subPending = sortedReport.filter(r => r.isPORaised && r.pendingQty > 0);
+    if (subPending.length) {
+      const rows = [header, ...subPending.map(r => [
+        r.fileList, r.reqIdList, r.section, r.make, r.displayKey, r.desc, r.mrsQty, r.orderedQty, r.pendingQty, r.diff, r.uom, r.status, r.poStatusText, r.poNumbersList
+      ])];
+      makeSheet(rows, "Action - Pending Arrival");
+    }
+
+    // Arrived Action Sheet (Only where PO is Raised)
+    const subArrived = sortedReport.filter(r => r.isPORaised && r.pendingQty === 0);
+    if (subArrived.length) {
+      const rows = [header, ...subArrived.map(r => [
+        r.fileList, r.reqIdList, r.section, r.make, r.displayKey, r.desc, r.mrsQty, r.orderedQty, r.pendingQty, r.diff, r.uom, r.status, r.poStatusText, r.poNumbersList
+      ])];
+      makeSheet(rows, "Action - Arrived");
+    }
+
+    // Cancelled Sheets
+    const cancelledSheet = (list, label, sheetName) => {
+      if (!list.length) return;
+      const rows = [header, ...list.map(r => [
+        r.fileList, r.reqIdList, r.section, r.make, r.displayKey, r.desc, r.mrsQty, r.orderedQty, r.pendingQty, r.diff, r.uom, label, r.poStatusText, r.poNumbersList
+      ])];
+      makeSheet(rows, sheetName);
+    };
+    cancelledSheet(cancelledBoth, "Cancelled in MRS & AllPO", "Cancelled - MRS & AllPO");
+    cancelledSheet(cancelledMrs, "Cancelled in MRS, not in AllPO", "Cancelled - MRS only");
+
+    const ts = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+    XLSX.writeFile(wb, `Reconciliation_${ts}.xlsx`);
+  });
+
+  renderMessages();
+  updateRunState();
+})();
+</script>
+</body>
+</html>
